@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <application android:name=".FreiraumApp" android:label="Freiraum" android:icon="@drawable/ic_launcher"
+    <application android:name=".FreiraumApp" android:label="${freiraumLabel}" android:icon="@drawable/ic_launcher"
         android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
         <service android:name=".PlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">

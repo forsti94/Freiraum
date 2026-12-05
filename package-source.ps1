@@ -3,7 +3,7 @@ $ProgressPreference='SilentlyContinue'
 $root=$PSScriptRoot
 $stage=Join-Path $root '.tools/source-dist'
 New-Item -ItemType Directory -Force -Path "$stage/app", "$stage/upstream-sources" | Out-Null
-foreach($name in @('README.md','GOOGLE-SETUP.md','LICENSE','settings.gradle','build.gradle','gradle.properties','bootstrap.ps1','build.ps1','package-source.ps1','.gitignore')) {
+foreach($name in @('README.md','GOOGLE-SETUP.md','GOOGLE-CLIENT-ABO-FEED.md','LICENSE','settings.gradle','build.gradle','gradle.properties','bootstrap.ps1','build.ps1','package-source.ps1','.gitignore')) {
     Copy-Item -LiteralPath "$root/$name" -Destination "$stage/$name" -Force
 }
 Copy-Item -LiteralPath "$root/app/build.gradle" -Destination "$stage/app/build.gradle" -Force

@@ -22,6 +22,16 @@ Benötigt Android 8.0 oder neuer und eine Internetverbindung. Die APK ist mit ei
 - Ton läuft beim Verlassen der App und bei gesperrtem Bildschirm weiter. Pause/Fortsetzen und Springen über die Android-Mediensteuerung; Rückkehr zur Wiedergabe über die Benachrichtigung.
 - Ein eigener MediaSessionService mit Audiofokus und Wake-Lock hält die Wiedergabe unabhängig von der Oberfläche aktiv. Kopfhörer-Trennung pausiert die Wiedergabe. „Wiedergabe beenden“ stoppt sie ausdrücklich.
 - Optionales Google-Konto: Abos und eigene Playlists mit reinem Lesezugriff laden, durchblättern und deren öffentliche Videos abspielen. Die Google-Einrichtung ist vor der ersten Anmeldung erforderlich: siehe [GOOGLE-SETUP.md](GOOGLE-SETUP.md).
+- **Abo-Feed (Prototyp):** Öffne im YouTube-Konto **Neueste Videos aus deinen Abos**. Freiraum zeigt bis zu 100 öffentliche Videos aus deinen abonnierten Kanälen, neueste zuerst, mit Vorschaubild, Kanal und Veröffentlichungsdatum. Antippen öffnet den Freiraum-Player. Die bisherigen Listen **Meine Abos** und **Meine Playlists** bleiben erhalten.
+
+## Abo-Feed ausprobieren
+
+1. Google-Konto wie bisher verknüpfen. Der Feed nutzt denselben YouTube-Lesezugriff und braucht keine zusätzlichen OAuth-Berechtigungen.
+2. **Neueste Videos aus deinen Abos** öffnen, Karten durchscrollen und ein Video antippen.
+3. **Aktualisieren** lädt neu. Beim Wiederöffnen derselben Kontoseite wird ein erfolgreicher Feed für fünf Minuten nur im Arbeitsspeicher aufbewahrt. Fehler einzelner Kanäle werden angezeigt, ohne andere Videos auszublenden.
+4. Zum Einstieg holt der Feed bis zu zehn aktuelle Uploads je Kanal. Bei vielen Abos kann das erstmalige Laden länger dauern; es ist kein Nachbau des vollständigen YouTube-Algorithmus. Kontodaten und Vorschaubilder gehen nur direkt an Google/YouTube, mit getrennten Netzwerk-Clients.
+
+Eine parallel installierbare Debug-Vorschau lässt sich mit Gradle über `assembleDebug -PfeedPreview` bauen (Android-SDK und Entwicklungsschlüssel wie unten einrichten). Diese verwendet den eigenen Paketnamen `at.freiraum.video.feedpreview` und benötigt für Google einen zusätzlichen Android-OAuth-Client mit diesem Paketnamen und dem SHA-1 ihrer APK-Signatur. Der bestehende Client und die normale Installation bleiben unverändert. Siehe [Google-Anleitung für den Abo-Feed](GOOGLE-CLIENT-ABO-FEED.md).
 
 ## Grenzen und Datenschutz
 

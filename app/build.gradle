@@ -1,5 +1,7 @@
 plugins { id 'com.android.application' }
 
+def feedPreview = providers.gradleProperty('feedPreview').isPresent()
+
 android {
     namespace 'at.freiraum.video'
     compileSdk 35
@@ -9,6 +11,16 @@ android {
         targetSdk 35
         versionCode 3
         versionName '1.1.1'
+        manifestPlaceholders = [freiraumLabel: 'Freiraum']
+    }
+    buildTypes {
+        debug {
+            if (feedPreview) {
+                applicationIdSuffix '.feedpreview'
+                versionNameSuffix '-feed-preview'
+                manifestPlaceholders = [freiraumLabel: 'Freiraum Vorschau']
+            }
+        }
     }
     signingConfigs {
         debug { storeFile rootProject.file('.signing/development.jks') }

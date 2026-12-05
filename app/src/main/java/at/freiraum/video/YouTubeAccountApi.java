@@ -3,6 +3,10 @@ package at.freiraum.video;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -12,12 +16,16 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Uses a separate client: bearer tokens are sent only to the official account API. */
-final class YouTubeAccountApi {
+final class YouTubeAccountApi implements SubscriptionFeed.Source {
     static final String SCOPE="https://www.googleapis.com/auth/youtube.readonly";
-    private final OkHttpClient client=new OkHttpClient.Builder()
-        .connectTimeout(20,java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(30,java.util.concurrent.TimeUnit.SECONDS)
-        .callTimeout(40,java.util.concurrent.TimeUnit.SECONDS).followRedirects(false).build();
+    private final OkHttpClient client;
+    YouTubeAccountApi() {
+        this(new OkHttpClient.Builder()
+            .connectTimeout(20,java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30,java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(40,java.util.concurrent.TimeUnit.SECONDS).followRedirects(false).build());
+    }
+    YouTubeAccountApi(OkHttpClient client) { this.client=client; }
     static final class ApiError extends IOException {
         final int code; final String reason;
         ApiError(int code,String reason) { super("YouTube API HTTP "+code); this.code=code; this.reason=reason; }
@@ -51,7 +59,7 @@ final class YouTubeAccountApi {
         JSONArray items=get(token,"channels","part","snippet","mine","true").optJSONArray("items");
         return items==null || items.length()==0?"YouTube-Konto":items.getJSONObject(0).getJSONObject("snippet").optString("title","YouTube-Konto");
     }
-    Page subscriptions(String token,String page) throws IOException,JSONException {
+    @Override public Page subscriptions(String token,String page) throws IOException,JSONException {
         return parse(get(token,"subscriptions","part","snippet","mine","true","maxResults","50","pageToken",page,"order","alphabetical"),"channel");
     }
     Page playlists(String token,String page) throws IOException,JSONException {
@@ -64,6 +72,62 @@ final class YouTubeAccountApi {
         JSONArray items=get(token,"channels","part","contentDetails","id",channel).optJSONArray("items");
         if(items==null || items.length()==0) throw new IOException("Kanal nicht verfügbar");
         return items.getJSONObject(0).getJSONObject("contentDetails").getJSONObject("relatedPlaylists").getString("uploads");
+    }
+    @Override public Map<String,String> feedUploadPlaylists(String token,List<String> channels) throws IOException,JSONException {
+        if(channels.isEmpty()) return new LinkedHashMap<>();
+        return parseFeedUploadPlaylists(get(token,"channels","part","contentDetails","id",String.join(",",channels),
+            "maxResults",String.valueOf(SubscriptionFeed.CHANNEL_BATCH),
+            "fields","items(id,contentDetails/relatedPlaylists/uploads)"));
+    }
+    static Map<String,String> parseFeedUploadPlaylists(JSONObject json) {
+        Map<String,String> result=new LinkedHashMap<>();
+        JSONArray items=json.optJSONArray("items");
+        if(items!=null) for(int i=0;i<items.length();i++) {
+            JSONObject item=items.optJSONObject(i);
+            if(item==null) continue;
+            JSONObject details=item.optJSONObject("contentDetails");
+            JSONObject playlists=details==null?null:details.optJSONObject("relatedPlaylists");
+            String id=item.optString("id","");
+            String uploads=playlists==null?"":playlists.optString("uploads","");
+            if(!id.isEmpty() && !uploads.isEmpty()) result.put(id,uploads);
+        }
+        return result;
+    }
+    @Override public List<SubscriptionFeed.Video> feedVideos(String token,String uploads,String channel) throws IOException,JSONException {
+        return parseFeedVideos(get(token,"playlistItems","part","snippet,contentDetails,status","playlistId",uploads,
+            "maxResults",String.valueOf(SubscriptionFeed.VIDEOS_PER_CHANNEL),
+            "fields","items(contentDetails(videoId,videoPublishedAt),snippet(title,videoOwnerChannelTitle,thumbnails),status/privacyStatus)"),channel);
+    }
+    static List<SubscriptionFeed.Video> parseFeedVideos(JSONObject json,String channel) {
+        List<SubscriptionFeed.Video> result=new ArrayList<>();
+        JSONArray items=json.optJSONArray("items");
+        if(items!=null) for(int i=0;i<items.length();i++) {
+            JSONObject item=items.optJSONObject(i);
+            if(item==null) continue;
+            JSONObject status=item.optJSONObject("status");
+            if(status!=null && !status.optString("privacyStatus","public").equals("public")) continue;
+            JSONObject details=item.optJSONObject("contentDetails"),snippet=item.optJSONObject("snippet");
+            if(details==null || snippet==null) continue;
+            String id=details.optString("videoId","");
+            String title=snippet.optString("title","");
+            if(!id.matches("[A-Za-z0-9_-]{11}") || title.isEmpty() || title.equals("Deleted video") || title.equals("Private video")) continue;
+            Instant published;
+            try { published=Instant.parse(details.optString("videoPublishedAt","")); }
+            catch(DateTimeParseException ignored) { continue; }
+            if(published.isAfter(Instant.now())) continue;
+            String owner=snippet.optString("videoOwnerChannelTitle","");
+            result.add(new SubscriptionFeed.Video(id,title,owner.isEmpty()?channel:owner,thumbnail(snippet),published));
+        }
+        return result;
+    }
+    private static String thumbnail(JSONObject snippet) {
+        JSONObject thumbnails=snippet.optJSONObject("thumbnails");
+        if(thumbnails!=null) for(String quality:new String[]{"high","medium","default"}) {
+            JSONObject candidate=thumbnails.optJSONObject(quality);
+            String value=candidate==null?"":candidate.optString("url","");
+            if(!value.isEmpty()) return value;
+        }
+        return "";
     }
     static Page parse(JSONObject json,String kind) throws JSONException {
         List<Entry> entries=new ArrayList<>(); JSONArray items=json.optJSONArray("items");
